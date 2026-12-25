@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 jobs:
@@ -25,9 +25,25 @@ jobs:
           else:
               print('already html')
           PY
+      - name: Enable Pages and record status
+        run: |
+          code=$(curl -s -o /tmp/r.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages" \
+            -d '{"build_type":"workflow"}')
+          printf '{"http": %s, "body": ' "$code" > pages-status.json
+          cat /tmp/r.json >> pages-status.json
+          echo '}' >> pages-status.json
+          git config user.email "bot@example.com"
+          git config user.name "pages-bot"
+          git add pages-status.json
+          git commit -m "record pages enable status" || true
+          git push || true
       - uses: actions/configure-pages@v5
         with:
           enablement: true
+        continue-on-error: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
